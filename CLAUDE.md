@@ -321,7 +321,10 @@ at a version Hackage has.
 
 - `.gitlab-ci.yml`: GitLab CI on x86_64-linux runners. `checks` runs
   `nix flake check --all-systems`, which builds x86_64-linux's checks, and
-  builds both Linux systems' packages; `pins` runs
+  builds both Linux systems' packages; `aarch64-darwin` builds that system's
+  package and conformance runner, then every one of its checks with
+  `nix flake check --system aarch64-darwin --max-jobs 0`, on the runners'
+  remote builder, a Mac; `pins` runs
   `nix run --no-update-lock-file .#check-pins` (`nix/pins.nix`): every input
   of ours (the root's inputs but other owners' on GitHub) locked as a
   `github:infurer` revision on github.com, owners compared

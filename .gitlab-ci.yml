@@ -1,10 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Mika Tammi
 # SPDX-License-Identifier: BSD-3-Clause
 #
-# GitLab CI on x86_64-linux runners: the flake's checks, the inputs' pins,
-# the tarballs a release would upload to Hackage, and on master a push to
-# the public GitHub repository and the release of the release tags merged
-# into it.
+# GitLab CI on x86_64-linux runners: the flake's checks and its packages,
+# aarch64-darwin's on a Mac the runners build on, the inputs' pins, the
+# tarballs a release would upload to Hackage, and on master a push to the
+# public GitHub repository and the release of the release tags merged into
+# it.
 stages:
   - ci
   - publish
@@ -19,8 +20,9 @@ workflow:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: never
     - when: always
-# Every system evaluated, x86_64-linux's checks built. The other systems'
-# checks are built before every commit (CLAUDE.md).
+# Every system evaluated, x86_64-linux's checks built. aarch64-darwin's are
+# built by the aarch64-darwin job, aarch64-linux's before every commit
+# (CLAUDE.md).
 # One derivation at a time, on four cores: the corpus's references,
 # 3.92 GB, beside other builds took a VM's memory.
 checks:
@@ -32,6 +34,20 @@ checks:
     # builder. Their tests run in checkPhase.
     - nix build --no-link --no-update-lock-file -L --max-jobs 1 --cores 4 .#packages.x86_64-linux.furykernel-ane .#packages.aarch64-linux.furykernel-ane
     - nix flake check --all-systems --no-update-lock-file -L --max-jobs 1 --cores 4
+# aarch64-darwin's builds, on its remote builder, a Mac: the package, listed
+# by hand as the Linux ones are, and the conformance runner, which only that
+# system has; then every check. nix flake check builds the checks of the
+# system it is told it runs on, and --max-jobs 0 keeps every build off the
+# runner: told it is a Mac, it would build some derivations itself and fail.
+# Each build on four cores, as in checks. A cold store can take longer than
+# the project's hour.
+aarch64-darwin:
+  stage: ci
+  interruptible: true
+  timeout: 3h
+  script:
+    - nix build --no-link --no-update-lock-file -L --cores 4 .#packages.aarch64-darwin.furykernel-ane .#packages.aarch64-darwin.ane-runner
+    - nix flake check --no-update-lock-file -L --cores 4 --system aarch64-darwin --max-jobs 0
 # Every input of ours locked at a commit on GitHub master: it fails until a
 # branch's dependencies are merged, published and locked there, so that a
 # merge waits for them.
